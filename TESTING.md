@@ -8,6 +8,14 @@
 node tests/acceptance.test.js
 ```
 
+启动真实候选池模式的冒烟测试：
+
+```bash
+OPENAI_API_KEY="..." SPOTIFY_CLIENT_ID="..." SPOTIFY_CLIENT_SECRET="..." python3 server.py
+```
+
+然后在浏览器打开 `http://localhost:8000`。
+
 已覆盖的商业关键路径：
 
 - 用户说“我要听某首歌”时，识别为指定歌曲检索。
@@ -20,3 +28,5 @@ node tests/acceptance.test.js
 - Apple Music 跳转 URL 应生成正确搜索链接。
 - 用户选择的播放平台应被保存。
 - 用户把第一批推荐全部标记为不喜欢后，再次生成推荐不应继续返回同一批歌曲。
+
+注意：自动验收测试默认不调用 OpenAI 或 Spotify，避免在 CI 或本地测试中消耗额度。真实 API 模式用人工冒烟测试验证。

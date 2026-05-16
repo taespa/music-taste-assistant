@@ -268,6 +268,10 @@ const intentPreview = document.querySelector("#intent-preview");
 const template = document.querySelector("#track-template");
 
 function buildPlatformUrl(track, platform = selectedPlatform) {
+  if (track.platformUrls?.[platform]) {
+    return track.platformUrls[platform];
+  }
+
   const query = encodeURIComponent(`${track.artist} ${track.title}`);
   if (platform === "spotify") {
     return `https://open.spotify.com/search/${query}`;
@@ -673,6 +677,82 @@ function createRecommendationSession() {
   renderIntentPreview(intent.musicIntent);
 }
 
+async function createRemoteRecommendationSession() {
+  if (!["http:", "https:"].includes(window.location.protocol)) {
+    return false;
+  }
+
+  const prompt = promptInput.value.trim() || "今晚想听温柔但不丧的歌，旋律要好听，别太吵。";
+  const response = await fetch("/api/recommend", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      prompt,
+      scene: selectedScene,
+      profile: state.profile,
+      feedback: state.feedback.slice(0, 20),
+      signals: state.signals.slice(0, 20),
+    }),
+  });
+
+  if (!response.ok) {
+    return false;
+  }
+
+  const payload = await response.json();
+  if (!payload.tracks?.length) {
+    return false;
+  }
+
+  const intent = parseIntent(prompt, selectedScene);
+  const dislikedTrackIds = new Set(
+    state.feedback.filter((item) => item.rating === "dislike").slice(0, 20).map((item) => item.trackId),
+  );
+  const candidates = payload.tracks
+    .filter((track) => !dislikedTrackIds.has(track.id))
+    .map((track, index) => ({
+      ...track,
+      score: 100 - index,
+      reason: track.reason || "由模型生成候选，并通过音乐平台搜索校验。",
+      palette: track.palette || "linear-gradient(135deg, #1c1f1d, #1db954)",
+      features: normalizeTrackFeatures(track.features),
+    }));
+
+  if (!candidates.length) {
+    return false;
+  }
+
+  recommendationSession = {
+    id: crypto.randomUUID(),
+    prompt,
+    scene: selectedScene,
+    musicIntent: intent.musicIntent,
+    source: payload.source,
+    candidates,
+    cursor: 0,
+    shownIds: new Set(),
+  };
+
+  renderIntentPreview({
+    ...intent.musicIntent,
+    summary: `${intent.musicIntent.summary} 候选来源：${payload.source}。`,
+  });
+  return true;
+}
+
+function normalizeTrackFeatures(features = {}) {
+  return {
+    melody: features.melody || ["平台候选"],
+    vocal: features.vocal || ["平台候选"],
+    rhythm: features.rhythm || ["平台候选"],
+    production: features.production || ["平台候选"],
+    mood: features.mood || ["平台候选"],
+    scene: features.scene || [],
+    energy: typeof features.energy === "number" ? features.energy : 0.5,
+    novelty: typeof features.novelty === "number" ? features.novelty : 0.6,
+  };
+}
+
 function takeRecommendationBatch({ reset = false } = {}) {
   if (!recommendationSession || reset) {
     createRecommendationSession();
@@ -704,14 +784,24 @@ function takeRecommendationBatch({ reset = false } = {}) {
   renderRecommendations();
 }
 
-function generateRecommendations() {
+async function generateRecommendations() {
+  try {
+    const usedRemote = await createRemoteRecommendationSession();
+    if (usedRemote) {
+      takeRecommendationBatch();
+      return;
+    }
+  } catch (error) {
+    console.warn("Remote recommendation failed, using local fallback.", error);
+  }
+
   takeRecommendationBatch({ reset: true });
 }
 
-function showNextBatch() {
+async function showNextBatch() {
   const prompt = promptInput.value.trim() || "今晚想听温柔但不丧的歌，旋律要好听，别太吵。";
   if (!recommendationSession || recommendationSession.prompt !== prompt || recommendationSession.scene !== selectedScene) {
-    takeRecommendationBatch({ reset: true });
+    await generateRecommendations();
     return;
   }
 
@@ -763,7 +853,13 @@ function renderRecommendations() {
     const saveNote = node.querySelector("[data-save-note]");
 
     card.dataset.trackId = track.id;
-    art.style.setProperty("--art-bg", track.palette);
+    if (track.imageUrl) {
+      art.style.backgroundImage = `url("${track.imageUrl}")`;
+      art.style.backgroundSize = "cover";
+      art.style.backgroundPosition = "center";
+    } else {
+      art.style.setProperty("--art-bg", track.palette);
+    }
     title.textContent = track.title;
     artist.textContent = track.artist;
     reason.textContent = track.reason;
