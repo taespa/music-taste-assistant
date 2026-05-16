@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>私人音乐品味助手</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="workspace" aria-label="音乐推荐工作台">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">私人音乐品味助手</p>
+            <h1>今天想听什么？</h1>
+          </div>
+          <button class="ghost-button danger-button" type="button" id="clear-data" title="清空本机保存的品味和反馈">
+            清空数据
+          </button>
+        </header>
+
+        <section class="prompt-panel" aria-label="生成推荐">
+          <textarea
+            id="prompt-input"
+            rows="3"
+            placeholder="比如：今晚想听温柔但不丧的歌，旋律要好听，别太吵。"
+          ></textarea>
+          <div class="controls-row">
+            <div class="scene-group" aria-label="可选场景">
+              <span class="context-label">场景可选</span>
+              <button class="chip" type="button" data-scene="late_night">夜晚</button>
+              <button class="chip" type="button" data-scene="walking">散步</button>
+              <button class="chip" type="button" data-scene="focus">工作</button>
+              <button class="chip" type="button" data-scene="commute">通勤</button>
+            </div>
+            <div class="platform-group" aria-label="播放平台">
+              <span class="context-label">打开到</span>
+              <button class="chip is-active" type="button" data-platform="spotify">Spotify</button>
+              <button class="chip" type="button" data-platform="apple">Apple Music</button>
+            </div>
+            <div class="action-group">
+              <button class="ghost-button" type="button" id="next-batch-button">换一批</button>
+              <button class="primary-button" type="button" id="generate-button">生成推荐</button>
+            </div>
+          </div>
+          <div class="intent-preview" id="intent-preview">我会先分析你的意图，再决定是找指定歌曲、找相似歌，还是做开放推荐。</div>
+        </section>
+
+        <section class="recommendations" aria-label="推荐结果">
+          <div class="section-title">
+            <h2>推荐结果</h2>
+            <span id="recommendation-count">等待生成</span>
+          </div>
+          <p class="helper-copy">打开会优先新开页面；如果浏览器拦截弹窗，会在当前页跳转。</p>
+          <div class="track-list" id="track-list"></div>
+        </section>
+      </section>
+
+      <aside class="insights" aria-label="品味档案和反馈">
+        <nav class="tabs" aria-label="右侧面板">
+          <button class="tab is-active" type="button" data-tab="taste">品味</button>
+          <button class="tab" type="button" data-tab="signals">信号</button>
+          <button class="tab" type="button" data-tab="history">反馈</button>
+        </nav>
+
+        <section class="tab-panel is-active" data-panel="taste">
+          <div class="section-title">
+            <h2>我的品味档案</h2>
+            <span id="taste-updated">已保存</span>
+          </div>
+          <div class="profile-block">
+            <h3>高置信偏好</h3>
+            <ul id="liked-patterns"></ul>
+          </div>
+          <div class="profile-block">
+            <h3>避雷点</h3>
+            <ul id="disliked-patterns"></ul>
+          </div>
+          <div class="profile-block">
+            <h3>最近上头</h3>
+            <div class="tag-cloud" id="obsessions"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-panel="signals">
+          <div class="section-title">
+            <h2>品味解释器</h2>
+            <span>假设会等你确认</span>
+          </div>
+          <div id="signal-list" class="signal-list"></div>
+        </section>
+
+        <section class="tab-panel" data-panel="history">
+          <div class="section-title">
+            <h2>反馈历史</h2>
+            <span id="history-count">0 条</span>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+      </aside>
+    </main>
+
+    <template id="track-template">
+      <article class="track-card">
+        <div class="album-art" aria-hidden="true"></div>
+        <div class="track-main">
+          <div class="track-heading">
+            <div>
+              <h3></h3>
+              <p class="artist"></p>
+            </div>
+            <div class="track-actions">
+              <button class="open-link" type="button">打开</button>
+            </div>
+          </div>
+          <p class="reason"></p>
+          <div class="tag-row"></div>
+          <div class="feedback-row">
+            <button type="button" data-rating="like">喜欢</button>
+            <button type="button" data-rating="neutral">一般</button>
+            <button type="button" data-rating="dislike">不喜欢</button>
+          </div>
+          <div class="reason-row">
+            <input type="text" placeholder="可选：旋律好听 / 人声可以 / 鼓太硬 / 说不上来" />
+            <button type="button" data-save-note>保存</button>
+          </div>
+        </div>
+      </article>
+    </template>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
